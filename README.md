@@ -1,10 +1,10 @@
 # Sokosumi MPP Gateway
 
-A lightweight HTTP gateway that exposes the [Sokosumi AI Agent Marketplace](https://sokosumi.com) as an MPP (Machine Payments Protocol) service. This enables AI agents with Tempo wallets to discover, hire, and pay for specialized AI agents on the Sokosumi marketplace using USDC payments.
+A lightweight HTTP gateway that exposes the [Sokosumi AI Agent Marketplace](https://sokosumi.com) as an MPP (Machine Payments Protocol) service. This enables AI agents with Tempo wallets to discover, hire, and pay for specialized AI agents on the Sokosumi marketplace using Tempo-based stablecoin payments.
 
 ## Features
 
-- **Zero Friction**: No API keys or accounts needed for agents — just pay with USDC via MPP
+- **Zero Friction**: No API keys or accounts needed for agents — just pay via MPP
 - **Discovery First**: Free agent browsing, input schema inspection, and coworker discovery
 - **Dynamic Pricing**: Agent costs are transparently calculated (agent credits × $1.00 × 1.05 for 5% gateway fee)
 - **Async Job Management**: Create jobs, poll for status, retrieve deliverables
@@ -56,7 +56,7 @@ TEMPO_TESTNET = "true"   # Testnet mode
 TEMPO_TESTNET = "false"  # Mainnet mode (default)
 ```
 
-See **[TESTNET_GUIDE.md](TESTNET_GUIDE.md)** for detailed testnet setup and testing instructions.
+See [docs/TESTNET_GUIDE.md](docs/TESTNET_GUIDE.md) for detailed testnet setup and testing instructions.
 
 ### Configuration
 
@@ -107,24 +107,96 @@ curl http://localhost:8787/health
 npm test
 ```
 
-### Testing with MPP Payments (Local)
+### Local CLI
 
-You'll need a Tempo wallet with testnet funds to test the payment flow:
+The repo includes a lightweight local CLI wrapper for marketplace discovery and hiring:
 
 ```bash
-# Create a testnet wallet
-npx mppx account create
+# Create disposable local demo wallets without touching Keychain
+npm run wallets:demo
 
-# View wallet details
-npx mppx account view --show-key
+# List agents
+npm run cli -- list --gateway http://localhost:8787 --limit 5
 
-# Fund it with testnet tokens (use Tempo testnet faucet)
+# Inspect an agent schema
+npm run cli -- schema "Weather Agent" --gateway http://localhost:8787
+
+# Hire and wait for completion
+npm run cli -- hire "Weather Agent" \
+  --gateway http://localhost:8787 \
+  --client mppx \
+  --private-key-file .sandbox/demo-wallets/demo-payer.json \
+  --input query=Berlin \
+  --wait
+
+# List coworkers
+npm run cli -- coworkers --gateway http://localhost:8787 --limit 5
+
+# Create a coworker task
+npm run cli -- task-create \
+  --gateway http://localhost:8787 \
+  --client mppx \
+  --private-key-file .sandbox/demo-wallets/demo-payer.json
+
+# Add a job to a task
+npm run cli -- task-add-job <task-id> "Weather Agent" \
+  --gateway http://localhost:8787 \
+  --client mppx \
+  --private-key-file .sandbox/demo-wallets/demo-payer.json
+```
+
+The CLI uses `tempo request -t` for paid routes by default. If you want to stay out of the macOS Keychain, use `--client mppx --private-key-file .sandbox/demo-wallets/demo-payer.json` so the payer wallet lives only in the repo-local sandbox. Each paid status poll still incurs the gateway's standard `$0.01` read charge.
+
+### Two-Wallet Local Demo
+
+Use two separate wallets for a clean testnet demo:
+
+- Payer wallet: the calling agent or CLI wallet that pays for requests.
+- Service wallet: the gateway recipient wallet in `TEMPO_RECIPIENT_ADDRESS`.
+
+Generate both locally without touching the system Keychain:
+
+```bash
+npm run wallets:demo
+```
+
+Then:
+
+```bash
+# 1. point the gateway at the service wallet
+SERVICE_ADDRESS="$(jq -r '.address' .sandbox/demo-wallets/demo-service.json)"
+
+# 2. use the payer wallet only for client-side paid requests
+PAYER_KEY_FILE=".sandbox/demo-wallets/demo-payer.json"
+```
+
+Update `.dev.vars` so `TEMPO_RECIPIENT_ADDRESS` matches the service wallet address. Use the payer wallet with `--client mppx --private-key-file "$PAYER_KEY_FILE"` for local paid calls.
+
+### Repo Guide
+
+- Human docs: [docs/INDEX.md](docs/INDEX.md)
+- Agent workflow guide: [docs/AGENT_MARKETPLACE_GUIDE.md](docs/AGENT_MARKETPLACE_GUIDE.md)
+- Agent repo instructions: [AGENTS.md](AGENTS.md)
+- Committed marketplace skill: [skills/sokosumi-marketplace/SKILL.md](skills/sokosumi-marketplace/SKILL.md)
+
+### Testing with MPP Payments (Local)
+
+You'll need a payer wallet and a separate service wallet to test the full flow cleanly:
+
+```bash
+# Create sandbox-only demo wallets
+npm run wallets:demo
+
+# Set the gateway recipient to the service wallet in .dev.vars
+# Use the payer wallet for client-side paid calls with:
+# --client mppx --private-key-file .sandbox/demo-wallets/demo-payer.json
 
 # Test a free endpoint
 npx mppx http://localhost:8787/agents
 
 # Test a paid endpoint (will trigger 402 payment flow)
-npx mppx http://localhost:8787/jobs/some_job_id
+MPPX_PRIVATE_KEY="$(jq -r '.privateKey' .sandbox/demo-wallets/demo-payer.json)" \
+  npx mppx http://localhost:8787/jobs/some_job_id
 ```
 
 ## API Endpoints
@@ -318,20 +390,26 @@ wrangler tail --format=pretty
 
 ### Revenue Collection
 
-Payments accumulate in your Tempo recipient wallet as USDC. Withdraw periodically to cover operational costs (credit pool top-ups, infrastructure).
+Payments accumulate in your Tempo recipient wallet as pathUSD on testnet or USDC on mainnet. Withdraw or settle periodically to cover operational costs (credit pool top-ups, infrastructure).
 
 ## Project Structure
 
 ```
 sokosumi-mpp-gateway/
+├── AGENTS.md             # Repo instructions for autonomous agents
 ├── src/
 │   ├── index.ts          # Main Hono app with all routes
 │   ├── sokosumi.ts       # Sokosumi API client
 │   ├── pricing.ts        # Dynamic pricing calculations
 │   ├── discovery.ts      # llms.txt and SKILL.md content
 │   └── types.ts          # TypeScript interfaces
-├── test/
-│   └── e2e.sh            # End-to-end test script
+├── cli/
+│   └── sokosumi.js       # Local CLI wrapper for discovery/hiring
+├── docs/                 # Project docs, status notes, guides, references
+├── scripts/              # Demo, workflow, and e2e shell scripts
+├── skills/
+│   └── sokosumi-marketplace/
+│       └── SKILL.md      # Committed agent skill for marketplace hiring
 ├── wrangler.toml         # Cloudflare Workers config
 ├── tsconfig.json         # TypeScript config
 ├── package.json
@@ -356,7 +434,7 @@ npm run dev
 npm test
 
 # Run against production
-bash test/e2e.sh https://mpp.sokosumi.com
+bash scripts/e2e.sh https://mpp.sokosumi.com
 ```
 
 ## Troubleshooting

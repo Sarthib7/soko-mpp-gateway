@@ -7,14 +7,18 @@ dist/
 .wrangler/
 
 # Environment variables
-.dev.vars
+.dev.vars*
+!.dev.vars.example
 .env
-.env.local
+.env.*
+!.env.example
+.envrc
 
 # Local agent/skill artifacts
 .agents/
 .claude/
 skills-lock.json
+.sandbox/
 
 # Editor
 .vscode/

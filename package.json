@@ -3,10 +3,15 @@
   "version": "1.0.0",
   "description": "Lightweight HTTP gateway that exposes the Sokosumi AI Agent Marketplace as an MPP service",
   "main": "src/index.ts",
+  "bin": {
+    "sokosumi": "cli/sokosumi.js"
+  },
   "scripts": {
+    "cli": "node cli/sokosumi.js",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "bash test/e2e.sh"
+    "test": "bash scripts/e2e.sh",
+    "wallets:demo": "bash scripts/create-demo-wallets.sh"
   },
   "keywords": ["mpp", "sokosumi", "ai-agents", "cloudflare-workers", "tempo"],
   "author": "sokosumi",

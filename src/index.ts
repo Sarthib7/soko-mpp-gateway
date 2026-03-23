@@ -73,6 +73,8 @@ function getSokosumiClient(env: Env): SokosumiClient {
 // ========== FREE DISCOVERY ROUTES ==========
 
 app.get('/', (c) => {
+  const isTestnet = c.env.TEMPO_TESTNET === 'true';
+
   return c.json({
     name: 'Sokosumi AI Agent Marketplace',
     description: 'Hire specialized AI agents and coworker orchestrators for market research, competitive analysis, data visualization, SEO audits, and project management. Pay per job via MPP.',
@@ -80,8 +82,9 @@ app.get('/', (c) => {
     protocol: 'MPP',
     payment: {
       methods: ['tempo'],
-      currencies: ['USDC'],
-      network: 'Tempo Mainnet',
+      currencies: [isTestnet ? 'pathUSD' : 'USDC'],
+      network: isTestnet ? 'Tempo Testnet (Moderato)' : 'Tempo Mainnet',
+      chainId: isTestnet ? 42431 : 4217,
     },
     endpoints: {
       free: [
@@ -90,6 +93,7 @@ app.get('/', (c) => {
         'GET /agents/:id/input-schema',
         'GET /categories',
         'GET /coworkers',
+        'GET /jobs/:id/input-request',
         'GET /llms.txt',
         'GET /SKILL.md',
         'GET /health',
@@ -133,11 +137,20 @@ app.get('/health', async (c) => {
     // Non-critical — health check still passes
   }
 
+  const totalCredits =
+    typeof credits === 'number'
+      ? credits
+      : typeof credits?.total === 'number'
+        ? credits.total
+        : typeof credits?.subscription?.credits?.remaining === 'number'
+          ? credits.subscription.credits.remaining
+          : null;
+
   return c.json({
     status: 'ok',
     timestamp: new Date().toISOString(),
     creditPool: credits,
-    warning: credits !== null && credits < 100 ? 'Credit pool low — top up soon' : undefined,
+    warning: totalCredits !== null && totalCredits < 100 ? 'Credit pool low — top up soon' : undefined,
   });
 });
 
@@ -457,7 +470,16 @@ app.notFound((c) => {
       error: 'Not found',
       message: `Route ${c.req.method} ${c.req.path} not found`,
       availableEndpoints: {
-        free: ['/agents', '/agents/:id', '/categories', '/coworkers', '/llms.txt', '/health'],
+        free: [
+          '/agents',
+          '/agents/:id',
+          '/categories',
+          '/coworkers',
+          '/jobs/:id/input-request',
+          '/llms.txt',
+          '/SKILL.md',
+          '/health',
+        ],
         paid: [
           'POST /agents/:id/jobs',
           'GET /jobs/:id',
