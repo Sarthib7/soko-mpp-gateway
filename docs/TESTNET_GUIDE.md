@@ -8,8 +8,10 @@ The gateway supports both **testnet** and **mainnet** modes:
 
 | Mode | Currency | Chain ID | Use Case |
 |------|----------|----------|----------|
-| **Testnet** | pathUSD (`0x20c0...0000`) | None | Development/testing with test tokens |
+| **Testnet** | pathUSD (`0x20c0...0000`) | 42431 | Development/testing with test tokens |
 | **Mainnet** | USDC (`0x20C0...8b50`) | 4217 | Production with real USDC payments |
+
+This repo targets **Tempo Moderato Testnet** for MPP testing. Tempo's validator docs now mark the older `andantino` chainspec as deprecated.
 
 ## Quick Start: Enable Testnet Mode
 
@@ -35,8 +37,17 @@ npm run dev
 
 The gateway will now:
 - Accept pathUSD payments (testnet currency)
-- Not require a specific chain ID
+- Advertise Moderato chain ID `42431`
 - Work with testnet Tempo wallets
+
+Recommended public endpoints for this repo's test mode:
+
+```text
+Network: Tempo Moderato Testnet
+Chain ID: 42431
+RPC: https://rpc.moderato.tempo.xyz
+Explorer: https://explore.tempo.xyz
+```
 
 ## Setting Up a Testnet Wallet
 
@@ -340,7 +351,7 @@ npm run deploy
 |--------|---------|---------|
 | **Currency** | pathUSD (test tokens) | USDC (real money) |
 | **Currency Address** | `0x20c0...0000` | `0x20C0...8b50` |
-| **Chain ID** | None | 4217 |
+| **Chain ID** | 42431 | 4217 |
 | **Wallet Funding** | Faucet/test funds | Real USDC deposit |
 | **Risk** | Zero financial risk | Real payments |
 | **Use Case** | Development/testing | Production |

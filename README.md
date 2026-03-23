@@ -47,7 +47,7 @@ npm install
 
 The gateway supports both **testnet** (for development) and **mainnet** (for production):
 
-- **Testnet**: Uses pathUSD test tokens, no real money
+- **Testnet**: Uses pathUSD on Tempo Moderato Testnet (`42431`), no real money
 - **Mainnet**: Uses real USDC payments
 
 To switch between modes, edit `TEMPO_TESTNET` in `wrangler.toml`:
@@ -89,7 +89,7 @@ The configuration variables in `wrangler.toml` are already set:
 - `OPERATOR_MARKUP = "0.05"` (5% markup)
 - `CREDIT_TO_USD_RATE = "1.0"` (1 credit = $1 USD)
 - `MIN_READ_CHARGE_USD = "0.01"` (minimum charge for read operations)
-- `SOKOSUMI_API_URL = "https://api.sokosumi.com/v1"` (Sokosumi API base URL)
+- `SOKOSUMI_API_URL = "https://api.preprod.sokosumi.com/v1"` (current local/test config)
 
 ### Local Development
 
@@ -446,7 +446,7 @@ Your `SOKOSUMI_API_KEY` is invalid or expired. Generate a new one at https://app
 ### Error: "Payment verification failed"
 
 - Check that `TEMPO_RECIPIENT_ADDRESS` is correct
-- Ensure the client wallet is funded with USDC on Tempo
+- Ensure the client wallet is funded with pathUSD on Moderato testnet or USDC on mainnet
 - Verify network configuration (mainnet vs testnet)
 
 ### 500 Internal Server Error

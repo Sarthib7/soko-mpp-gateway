@@ -113,7 +113,7 @@ npx mppx http://localhost:8787/jobs/<JOB_ID>/files | jq
 
 | Mode | Config | Currency | Use |
 |------|--------|----------|-----|
-| **Testnet** | `TEMPO_TESTNET="true"` | pathUSD | Testing |
+| **Testnet** | `TEMPO_TESTNET="true"` | pathUSD on Moderato (`42431`) | Testing |
 | **Mainnet** | `TEMPO_TESTNET="false"` | USDC | Production |
 
 ## Pricing

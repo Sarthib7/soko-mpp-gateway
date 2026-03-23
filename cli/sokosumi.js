@@ -12,7 +12,15 @@ const DEFAULT_CLIENT = process.env.SOKOSUMI_PAY_CLIENT || 'tempo';
 const FALLBACK_TEMPO_BIN = process.env.HOME
   ? path.join(process.env.HOME, '.tempo', 'bin', 'tempo')
   : null;
-const RUNNING_STATUSES = new Set(['pending', 'running', 'queued', 'open', 'processing', 'created']);
+const RUNNING_STATUSES = new Set([
+  'pending',
+  'payment_pending',
+  'running',
+  'queued',
+  'open',
+  'processing',
+  'created',
+]);
 
 function normalizeGateway(url) {
   return String(url || '').replace(/\/$/, '');
@@ -447,7 +455,7 @@ function runPaidRequest({ client, method, url, body, privateKey }) {
     args = ['request', '-t'];
   } else if (client === 'mppx') {
     command = 'npx';
-    args = ['mppx', 'request'];
+    args = ['mppx', url];
     if (privateKey) {
       extraEnv.MPPX_PRIVATE_KEY = privateKey;
     }
@@ -460,10 +468,12 @@ function runPaidRequest({ client, method, url, body, privateKey }) {
   }
 
   if (body) {
-    args.push('--json', JSON.stringify(body));
+    if (client === 'tempo') {
+      args.push('--json', JSON.stringify(body));
+    } else {
+      args.push('-J', JSON.stringify(body));
+    }
   }
-
-  args.push(url);
 
   const result = executeCommand(command, args, extraEnv);
 
@@ -667,7 +677,7 @@ async function commandHire(args) {
   const needsInteractiveAgent = !reference;
   const needsInteractiveInputs = !args.json && buildInputData(args.input).length === 0;
   const needsConfirmation = !args.yes;
-  const needsInteractiveWait = args.wait === undefined;
+  const needsInteractiveWait = args.wait === undefined && !args.yes;
 
   if (
     (needsInteractiveAgent || needsInteractiveInputs || needsConfirmation || needsInteractiveWait) &&
@@ -807,7 +817,7 @@ async function commandTaskCreate(args) {
   const needsInteractiveName = args.name === undefined;
   const needsInteractiveDescription = args.description === undefined;
   const needsConfirmation = !args.yes;
-  const needsInteractiveWait = args.wait === undefined;
+  const needsInteractiveWait = args.wait === undefined && !args.yes;
 
   if (
     (needsInteractiveCoworker ||
@@ -932,7 +942,7 @@ async function commandTaskAddJob(args) {
   const needsInteractiveAgent = !reference;
   const needsInteractiveInputs = !args.json && buildInputData(args.input).length === 0;
   const needsConfirmation = !args.yes;
-  const needsInteractiveWait = args.wait === undefined;
+  const needsInteractiveWait = args.wait === undefined && !args.yes;
 
   if (
     (needsInteractiveAgent || needsInteractiveInputs || needsConfirmation || needsInteractiveWait) &&

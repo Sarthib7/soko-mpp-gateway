@@ -70,6 +70,52 @@ function getSokosumiClient(env: Env): SokosumiClient {
   return cachedSokosumi;
 }
 
+function normalizeSchemaPayload(schemaResponse: any) {
+  return schemaResponse?.data || schemaResponse;
+}
+
+function coerceInputValue(rawValue: any, field: any) {
+  if (rawValue === null || rawValue === undefined) return rawValue;
+  if (typeof rawValue !== 'string') return rawValue;
+
+  const fieldType = String(field?.type || '').toLowerCase();
+  const trimmed = rawValue.trim();
+
+  if (fieldType === 'checkbox') {
+    if (/^(true|yes|y|1)$/i.test(trimmed)) return true;
+    if (/^(false|no|n|0)$/i.test(trimmed)) return false;
+  }
+
+  if (fieldType === 'number') {
+    const parsed = Number(trimmed);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+
+  if (fieldType === 'checkbox-group' || fieldType === 'multi-select' || fieldType === 'multiselect') {
+    return trimmed
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean);
+  }
+
+  return rawValue;
+}
+
+function buildUpstreamInputData(inputData: any[], inputSchema: any) {
+  const fields = Array.isArray(inputSchema?.input_data) ? inputSchema.input_data : [];
+  const fieldMap = new Map(
+    fields.map((field: any) => [String(field.id || field.name || ''), field])
+  );
+
+  return Object.fromEntries(
+    inputData.map((entry: any) => {
+      const key = String(entry?.key || entry?.id || '');
+      const field = fieldMap.get(key);
+      return [key, coerceInputValue(entry?.value, field)];
+    })
+  );
+}
+
 // ========== FREE DISCOVERY ROUTES ==========
 
 app.get('/', (c) => {
@@ -217,6 +263,15 @@ app.post('/agents/:id/jobs', async (c) => {
     return c.json({ error: 'Agent not found', details: (error as Error).message }, 404);
   }
 
+  let inputSchema: any;
+  try {
+    const schemaRes = await sokosumi.proxy(`/agents/${agentId}/input-schema`, { method: 'GET' });
+    const schemaData = await schemaRes.json();
+    inputSchema = normalizeSchemaPayload(schemaData);
+  } catch (error) {
+    return c.json({ error: 'Could not fetch agent input schema', details: (error as Error).message }, 502);
+  }
+
   // 3. Calculate dynamic price
   const baseCostUSD = agent.credits * parseFloat(c.env.CREDIT_TO_USD_RATE);
   const markup = baseCostUSD * parseFloat(c.env.OPERATOR_MARKUP);
@@ -232,7 +287,8 @@ app.post('/agents/:id/jobs', async (c) => {
 
   // 5. Payment verified — create job on Sokosumi
   const sokosumiBody = JSON.stringify({
-    inputData: inputData,
+    inputSchema,
+    inputData: buildUpstreamInputData(inputData, inputSchema),
     name: body.name || undefined,
     maxCredits: body.max_accepted_credits || body.maxCredits || agent.credits,
   });
@@ -367,8 +423,8 @@ app.post('/tasks', async (c) => {
       name: body.name,
       description: body.description,
       coworkerId: body.coworkerId || body.coworker_id,
-      status: body.status || 'open',
-      origin: body.origin || 'MPP_GATEWAY',
+      status: body.status || body.taskStatus || 'READY',
+      origin: body.origin || 'SOKOSUMI',
     }),
   });
   const data = await res.json();
@@ -419,6 +475,15 @@ app.post('/tasks/:id/jobs', async (c) => {
     return c.json({ error: 'Agent not found', details: (error as Error).message }, 404);
   }
 
+  let inputSchema: any;
+  try {
+    const schemaRes = await sokosumi.proxy(`/agents/${agentId}/input-schema`, { method: 'GET' });
+    const schemaData = await schemaRes.json();
+    inputSchema = normalizeSchemaPayload(schemaData);
+  } catch (error) {
+    return c.json({ error: 'Could not fetch agent input schema', details: (error as Error).message }, 502);
+  }
+
   // 3. Calculate dynamic price
   const totalPrice = calculateJobPrice(
     agent.credits,
@@ -433,7 +498,8 @@ app.post('/tasks/:id/jobs', async (c) => {
   // 5. Payment verified — add job to task
   const sokosumiBody = JSON.stringify({
     agentId: agentId,
-    inputData: inputData,
+    inputSchema,
+    inputData: buildUpstreamInputData(inputData, inputSchema),
     name: body.name || undefined,
     maxCredits: body.max_accepted_credits || body.maxCredits || agent.credits,
   });
