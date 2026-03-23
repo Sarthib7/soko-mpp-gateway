@@ -1,0 +1,16 @@
+name = "sokosumi-mpp-gateway"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+OPERATOR_MARKUP = "0.05"
+CREDIT_TO_USD_RATE = "1.0"
+MIN_READ_CHARGE_USD = "0.01"
+SOKOSUMI_API_URL = "https://api.preprod.sokosumi.com/v1"
+TEMPO_TESTNET = "true"  # Set to "true" for testnet, "false" for mainnet
+
+# Secrets (set via `wrangler secret put <NAME>`):
+# SOKOSUMI_API_KEY
+# MPP_SECRET_KEY
+# TEMPO_RECIPIENT_ADDRESS

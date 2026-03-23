@@ -1,0 +1,23 @@
+{
+  "name": "sokosumi-mpp-gateway",
+  "version": "1.0.0",
+  "description": "Lightweight HTTP gateway that exposes the Sokosumi AI Agent Marketplace as an MPP service",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "bash test/e2e.sh"
+  },
+  "keywords": ["mpp", "sokosumi", "ai-agents", "cloudflare-workers", "tempo"],
+  "author": "sokosumi",
+  "license": "MIT",
+  "dependencies": {
+    "hono": "^4.0.0",
+    "mppx": "latest"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20231218.0",
+    "typescript": "^5.3.0",
+    "wrangler": "^3.22.0"
+  }
+}
